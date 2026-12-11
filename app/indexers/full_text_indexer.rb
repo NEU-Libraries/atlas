@@ -33,6 +33,10 @@
 # Empty hash for non-Works and for a Work whose text hasn't been extracted yet
 # (the field appears once Cerberus PATCHes it and the Work is next saved).
 class FullTextIndexer
+  # Tiers whose files carry no extractable text, so a reservation on them
+  # withholds nothing the field holds.
+  TEXTLESS_TIERS = %i[original audio video].freeze
+
   attr_reader :resource
 
   def initialize(resource:)
@@ -47,7 +51,21 @@ class FullTextIndexer
     # report which words an embargoed file contains. The release sweep
     # reindexes the Work once the embargo lapses.
     return {} if text.blank? || resource.embargoed?
+    # The field answers searches under the Work's read gate, so a file reserved
+    # to a narrower audience would leak its words. The text does not record
+    # which file it came from, so any reserved text-bearing file withholds it.
+    return {} if reserved_text_file?
 
     { full_text_tesimv: text }
   end
+
+  private
+
+    def reserved_text_file?
+      DownloadableAssetsQuery.call(work: resource).map(&:first).any? do |asset|
+        asset.is_a?(Blob) &&
+          TEXTLESS_TIERS.exclude?(TierVisibility.media_tier(asset.mime_type)) &&
+          !TierVisibility.audience_subset?(Array(resource.read_groups), resource.derivative_gate_for(asset))
+      end
+    end
 end

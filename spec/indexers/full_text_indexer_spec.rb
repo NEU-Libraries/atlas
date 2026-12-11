@@ -36,6 +36,29 @@ RSpec.describe FullTextIndexer do
       expect(described_class.new(resource: work).to_solr).to eq(full_text_tesimv: 'Running Boston Jon Masters')
     end
 
+    context 'when a file tier is reserved narrower than the Work' do
+      def reserve(fixture, tier)
+        BlobCreator.call(work_id: work.noid, original_filename: fixture,
+                         path: Rails.root.join("spec/fixtures/files/#{fixture}").to_s)
+        WorkFullText.store(work_id: work.id, text: 'Running Boston Jon Masters')
+        open_work = Work.find(work.noid)
+        open_work.publicize
+        open_work.derivative_permissions = { tier => ['northeastern:drs:reserved'] }.to_json
+        Atlas.persister.save(resource: open_work)
+      end
+
+      # The field answers searches under the Work's wider gate, so it would
+      # report which words the reserved file contains.
+      it 'leaves the text out when the reserved file can carry text' do
+        expect(described_class.new(resource: reserve('example.pdf', :pdf)).to_solr).to eq({})
+      end
+
+      it 'keeps the text when only an image tier is reserved' do
+        expect(described_class.new(resource: reserve('example.tif', :original)).to_solr)
+          .to eq(full_text_tesimv: 'Running Boston Jon Masters')
+      end
+    end
+
     it 'returns an empty hash for non-Work resources' do
       expect(described_class.new(resource: collection).to_solr).to eq({})
       expect(described_class.new(resource: community).to_solr).to eq({})

@@ -290,6 +290,12 @@ read check and the tombstone gate, and answer **403** before anything streams.
   revision's, so the revision route passes the served revision's own type to
   the gate. A TIFF replaced by a PDF keeps the `original` tier's audience for
   its earlier revision, though the PDF head is open.
+- **A reserved text file withholds the full text.** The Work's
+  `full_text_tesimv` answers searches and Cerberus's snippet under the Work's
+  own read gate, and the stored text does not record which file it came from.
+  So `FullTextIndexer` leaves it out while any file in a text-bearing tier is
+  reserved narrower than the Work, as it does under an embargo. The image, audio
+  and video tiers carry no text and do not count.
 
 `:system` gets no carve-out: nothing fetches bytes as `:system`. The fixity
 checker reads bytes from disk, not through these routes. Descriptive-metadata

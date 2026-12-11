@@ -68,6 +68,12 @@ module Users
 
     private
 
+      # A revoke rotates a jti and changes no repository content, and a token
+      # the owner is revoking must not keep reading until the window closes.
+      def read_only_exempt?
+        action_name == 'revoke'
+      end
+
       # A blank NUID would match every account that has none.
       def revoked_accounts
         return [] if params[:nuid].blank?

@@ -9,8 +9,8 @@
 #   allowed:  the tiers it admits, or a lambda of (state, tier)
 #   ok:       the status a permitted call answers (default 200)
 #   write:    the read-only token and the maintenance window refuse it
-#   maintenance_exempt: the one write the window must let through, or it
-#             could never be closed
+#   maintenance_exempt: a write the window must let through: its own close,
+#             and the token revoke
 #   no_auth:  the action skips require_auth, so no credential is refused
 #   path:     a lambda of the subjects, giving the path's named segments
 #   params:   a lambda of (subjects, state), giving the body or query

@@ -261,8 +261,9 @@ class ApplicationController < ActionController::API
       MaintenanceMode.read_only?
     end
 
-    # Overridden only by PUT /maintenance, which is what keeps the window
-    # closable. Everything else is refused: the floor is fail-closed.
+    # Overridden only by PUT /maintenance, which keeps the window closable, and
+    # by DELETE /nuid, which revokes a credential. Everything else is refused:
+    # the floor is fail-closed.
     def read_only_exempt?
       false
     end

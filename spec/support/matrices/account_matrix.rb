@@ -33,7 +33,7 @@ module AccountMatrix
     'users/tokens#show'       => [:self, { allowed: %i[guest] + DIRECTORY }],
     'users/tokens#nuid'       => [:mint, { allowed: BACKEND, write: true, json: true,
                                            params: ->(_, _) { { nuid: TARGET[:nuid] } } }],
-    'users/tokens#revoke'     => [:mint, { allowed: BACKEND, write: true, json: true, ok: 204,
+    'users/tokens#revoke'     => [:mint, { allowed: BACKEND, write: true, maintenance_exempt: true, json: true, ok: 204,
                                            params: ->(_, _) { { nuid: TARGET[:nuid] } } }]
   }.freeze
 

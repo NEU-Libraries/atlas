@@ -227,8 +227,9 @@ window. Nothing is exempted, `GET /reset` included, whose `RESETTABLE_ENVS` guar
 is a separate concern. See [`availability.md`](availability.md).
 
 `read_only_exempt?` returns `false` here and is overridden only by
-`PUT /maintenance`, which is what keeps the window closable. Everything else is
-refused, which is the fail-closed property the floor exists for.
+`PUT /maintenance`, which is what keeps the window closable, and by
+`DELETE /nuid`, so a revoke still lands. Everything else is refused, which is
+the fail-closed property the floor exists for.
 
 ## Strict authorization
 

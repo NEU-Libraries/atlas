@@ -18,8 +18,8 @@ class MaintenanceController < ApplicationController
     render 'maintenance/show'
   end
 
-  # The one action that stays reachable while the window is OPEN (see
-  # #read_only_exempt?), or the window could never be closed.
+  # Stays reachable while the window is OPEN (see #read_only_exempt?), or the
+  # window could never be closed.
   def update
     authorize! :maintain, :maintenance
 
@@ -52,8 +52,9 @@ class MaintenanceController < ApplicationController
 
   private
 
-    # The SOLE exemption from the maintenance floor. Without it an open window
-    # would refuse the very request that closes it.
+    # One of the two exemptions from the maintenance floor, with the token
+    # revoke. Without it an open window would refuse the very request that
+    # closes it.
     def read_only_exempt?
       action_name == 'update'
     end

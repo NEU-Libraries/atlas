@@ -74,9 +74,11 @@ meant to be honouring.**
 Opens or closes the window. `:system` plus admin, matching how the token
 endpoints gate an operator action.
 
-**It is the one action that stays reachable while the window is open.**
-`read_only_exempt?` returns true here and nowhere else — without it, an open
-window would refuse the very request that closes it.
+**It stays reachable while the window is open.** `read_only_exempt?` returns
+true here — without it, an open window would refuse the very request that closes
+it. The only other exemption is `DELETE /nuid`: a revoke rotates a credential and
+changes no repository content, and a token its owner is revoking must not keep
+reading until the window closes.
 
 It also emits its own audit row. `PUT /maintenance` is `:system`-gated, so
 without that the ledger would record the system principal flipping the flag and

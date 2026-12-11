@@ -393,7 +393,7 @@ class WorksController < ApplicationController
     end
 
     # The intellectual owner. Resolution order:
-    #   1. explicit form param (the in-band proxy radio supplies the
+    #   1. explicit form param, within DepositorParam's allow-list (the in-band proxy radio supplies the
     #      parent collection's depositor; acting-as sends depositor = target).
     #   2. acting-as target (On-Behalf-Of) — the deposit is attributed to T.
     #   3. parent collection's default depositor (the anonymous-batch
@@ -401,7 +401,8 @@ class WorksController < ApplicationController
     #      every Work inherits).
     #   4. proxy_uploader (self-deposit fallback).
     def depositor_nuid(parent)
-      return params[:depositor] if params[:depositor].present?
+      requested = requested_depositor(parent)
+      return requested if requested
       return @on_behalf_of      if @on_behalf_of.present?
       return parent.depositor   if parent&.depositor.present?
 

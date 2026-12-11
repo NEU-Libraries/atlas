@@ -175,6 +175,12 @@ RSpec.describe 'Works', type: :request do
         underlying Work has since been tombstoned, the replay returns
         410 with the tombstone payload (same body shape as GET).
 
+        Optional `depositor` is the NUID to stamp as the intellectual owner.
+        A depositor holds edit rights, so below the admin and `:system` it
+        may only be the caller's own NUID, the Collection's depositor (a
+        proxy deposit) or the unowned NUID `000000099`; anything else is
+        `403` and no Work is created.
+
         `handle` is for a Work that already owns a registered handle, such as
         a migrated v1 record. Only an admin or a delegated admin may send
         it; anyone else gets `403` and no Work is created. Atlas strips a
@@ -195,7 +201,7 @@ RSpec.describe 'Works', type: :request do
         type:       :object,
         properties: {
           collection_id: { type: :string, description: 'NOID of the parent Collection' },
-          depositor:     { type: :string, description: 'NUID to stamp as the Work depositor (optional)' },
+          depositor:     { type: :string, description: 'NUID to stamp as the Work depositor (optional) — limited below the admin, see above' },
           handle:        { type: :string, example: '2047/d20001234',
                            description: 'A handle the Work already owns. Admin and delegated admin only.' },
           legacy_pid:    { type: :string, example: 'neu:1234',

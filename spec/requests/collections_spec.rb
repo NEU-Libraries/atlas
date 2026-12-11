@@ -51,7 +51,9 @@ RSpec.describe 'Collections', type: :request do
         Optional `depositor` is the NUID to stamp as the intellectual
         owner — the same anonymous-batch configuration shape that
         `WorksController#create` supports for inheriting Work-level
-        depositors.
+        depositors. A depositor holds edit rights, so below the admin and
+        `:system` it may only be the caller's own NUID, the parent's
+        depositor or the unowned NUID `000000099`; anything else is `403`.
 
         `legacy_pid` is the v1 pid a migrated Collection came from, such as
         `neu:5678`. Only an admin may send it. A value that is not a v1 pid
@@ -63,7 +65,7 @@ RSpec.describe 'Collections', type: :request do
         type:       :object,
         properties: {
           parent_id:  { type: :string, description: 'NOID of the parent Community or Collection' },
-          depositor:  { type: :string, description: 'NUID to stamp as the Collection depositor (optional)' },
+          depositor:  { type: :string, description: 'NUID to stamp as the Collection depositor (optional) — limited below the admin, see above' },
           featured:   { type: :boolean, description: 'Mark as a genre-showcase ("Featured") Collection (optional)' },
           legacy_pid: { type: :string, example: 'neu:5678', description: 'The v1 pid the Collection migrated from. Admin only.' }
         },

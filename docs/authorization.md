@@ -516,6 +516,21 @@ existing stamp. Creators copying
 `parent.permissions` always include both keys, so they still write through, and
 the copy-then-stamp invariant holds.
 
+**Naming a depositor on create is a grant, so it is limited.** Every create
+takes an optional `depositor`, and Cerberus sends one on every Work deposit.
+The admin and `:system` may name anyone. Every other caller may name only an
+owner the deposit could have had anyway (`DepositorParam`):
+
+- their own NUID, which is a self-deposit;
+- the parent's depositor, which is the proxy deposit Cerberus offers to admins
+  and privileged users, who are standard at Atlas's wire;
+- the unowned NUID `000000099`, which grants edit to no one and marks
+  containers such as showcase Collections.
+
+Anything else is `403`, raised before the creator runs, so nothing is
+written. Without the limit, a caller could attribute a resource to someone
+else.
+
 ### The staff auto-prepend
 
 `permissions=` prepends `STAFF_EDIT_GROUP` to `edit_groups` when the incoming

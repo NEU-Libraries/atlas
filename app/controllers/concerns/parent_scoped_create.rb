@@ -13,6 +13,7 @@
 # container. See docs/resource-graph.md.
 module ParentScopedCreate
   extend ActiveSupport::Concern
+  include DepositorParam
 
   included do
     rescue_from Exceptions::TombstonedParent do |exception|
@@ -39,6 +40,9 @@ module ParentScopedCreate
 
       parent = Resource.find(parent_id)
       authorize! :create_child, parent
+      # A refused depositor is a 403 like the authorize above, so it must
+      # also come before the tombstone's 422.
+      requested_depositor(parent)
       # After the authorize, so a caller without rights learns nothing of the
       # parent's state.
       raise Exceptions::TombstonedParent if parent&.tombstoned

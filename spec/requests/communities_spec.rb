@@ -48,7 +48,10 @@ RSpec.describe 'Communities', type: :request do
         after the edit-rights check.
 
         Optional `depositor` is the NUID to stamp as the intellectual
-        owner (mirrors the same surface on Collection/Work creates).
+        owner (mirrors the same surface on Collection/Work creates). A
+        depositor holds edit rights, so below the admin and `:system` it may
+        only be the caller's own NUID, the parent's depositor or the unowned
+        NUID `000000099`; anything else is `403`.
 
         `legacy_pid` is the v1 pid a migrated Community came from, such as
         `neu:1`. Only an admin may send it. A value that is not a v1 pid is
@@ -60,7 +63,7 @@ RSpec.describe 'Communities', type: :request do
         type:       :object,
         properties: {
           parent_id:  { type: :string, nullable: true },
-          depositor:  { type: :string, description: 'NUID to stamp as the Community depositor (optional)' },
+          depositor:  { type: :string, description: 'NUID to stamp as the Community depositor (optional) — limited below the admin, see above' },
           legacy_pid: { type: :string, example: 'neu:1', description: 'The v1 pid the Community migrated from. Admin only.' }
         }
       }

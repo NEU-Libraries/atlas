@@ -49,7 +49,7 @@ class CollectionsController < ApplicationController
       parent_id:         parent.noid,
       featured:          featured_param,
       proxy_uploader:    proxy_uploader_nuid,
-      depositor:         depositor_nuid,
+      depositor:         depositor_nuid(parent),
       actor_nuid:        @current_user&.nuid,
       on_behalf_of_nuid: @on_behalf_of,
       legacy_pid:        legacy_pid
@@ -132,9 +132,10 @@ class CollectionsController < ApplicationController
       @current_user&.nuid
     end
 
-    def depositor_nuid
-      return params[:depositor] if params[:depositor].present?
-      return @on_behalf_of      if @on_behalf_of.present?
+    def depositor_nuid(parent)
+      requested = requested_depositor(parent)
+      return requested if requested
+      return @on_behalf_of if @on_behalf_of.present?
 
       proxy_uploader_nuid
     end

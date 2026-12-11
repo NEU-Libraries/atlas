@@ -5245,7 +5245,9 @@ paths:
         Optional `depositor` is the NUID to stamp as the intellectual
         owner — the same anonymous-batch configuration shape that
         `WorksController#create` supports for inheriting Work-level
-        depositors.
+        depositors. A depositor holds edit rights, so below the admin and
+        `:system` it may only be the caller's own NUID, the parent's
+        depositor or the unowned NUID `000000099`; anything else is `403`.
 
         `legacy_pid` is the v1 pid a migrated Collection came from, such as
         `neu:5678`. Only an admin may send it. A value that is not a v1 pid
@@ -5326,6 +5328,7 @@ paths:
                 depositor:
                   type: string
                   description: NUID to stamp as the Collection depositor (optional)
+                    — limited below the admin, see above
                 featured:
                   type: boolean
                   description: Mark as a genre-showcase ("Featured") Collection (optional)
@@ -5823,7 +5826,10 @@ paths:
         after the edit-rights check.
 
         Optional `depositor` is the NUID to stamp as the intellectual
-        owner (mirrors the same surface on Collection/Work creates).
+        owner (mirrors the same surface on Collection/Work creates). A
+        depositor holds edit rights, so below the admin and `:system` it may
+        only be the caller's own NUID, the parent's depositor or the unowned
+        NUID `000000099`; anything else is `403`.
 
         `legacy_pid` is the v1 pid a migrated Community came from, such as
         `neu:1`. Only an admin may send it. A value that is not a v1 pid is
@@ -5899,6 +5905,7 @@ paths:
                 depositor:
                   type: string
                   description: NUID to stamp as the Community depositor (optional)
+                    — limited below the admin, see above
                 legacy_pid:
                   type: string
                   example: neu:1
@@ -10698,6 +10705,12 @@ paths:
         underlying Work has since been tombstoned, the replay returns
         410 with the tombstone payload (same body shape as GET).
 
+        Optional `depositor` is the NUID to stamp as the intellectual owner.
+        A depositor holds edit rights, so below the admin and `:system` it
+        may only be the caller's own NUID, the Collection's depositor (a
+        proxy deposit) or the unowned NUID `000000099`; anything else is
+        `403` and no Work is created.
+
         `handle` is for a Work that already owns a registered handle, such as
         a migrated v1 record. Only an admin or a delegated admin may send
         it; anyone else gets `403` and no Work is created. Atlas strips a
@@ -10815,7 +10828,8 @@ paths:
                   description: NOID of the parent Collection
                 depositor:
                   type: string
-                  description: NUID to stamp as the Work depositor (optional)
+                  description: NUID to stamp as the Work depositor (optional) — limited
+                    below the admin, see above
                 handle:
                   type: string
                   example: 2047/d20001234

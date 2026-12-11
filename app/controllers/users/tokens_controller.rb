@@ -45,21 +45,36 @@ module Users
       render json: { token: token }.to_json
     end
 
-    # Revoke every outstanding token for a user by rotating its jti (single-jti
-    # model → all-or-nothing). System-gated like minting. "Regenerate token" on
-    # the Cerberus side is revoke followed by a fresh mint.
+    # Revoke every outstanding token by rotating the jti (single-jti model, so
+    # all-or-nothing). System-gated like minting. "Regenerate token" on the
+    # Cerberus side is revoke followed by a fresh mint.
+    #
+    # Without an email, every account under the NUID is rotated. A mint picks
+    # the preferred account, and the preference can move between the mint and
+    # the revoke, so rotating only today's preferred one would leave the token
+    # minted for another account live.
     def revoke
       authorize! :mint_token, User
 
-      user = User.resolve_account(nuid: params[:nuid], email: params[:email])
-      return head(:not_found) if user.blank?
+      accounts = revoked_accounts
+      return head(:not_found) if accounts.empty?
 
-      User.revoke_jwt(nil, user) # JTIMatcher: user.update_column(:jti, new uuid)
-      audit_token_event('revoke_token', user)
+      accounts.each do |user|
+        User.revoke_jwt(nil, user) # JTIMatcher: user.update_column(:jti, new uuid)
+        audit_token_event('revoke_token', user)
+      end
       head :no_content
     end
 
     private
+
+      # A blank NUID would match every account that has none.
+      def revoked_accounts
+        return [] if params[:nuid].blank?
+        return User.where(nuid: params[:nuid], email: params[:email]).to_a if params[:email].present?
+
+        User.accounts_for(params[:nuid]).to_a
+      end
 
       # The account whose details GET /user should return: the acting user by
       # default, or the `?email=` one when it belongs to the caller's NUID (or

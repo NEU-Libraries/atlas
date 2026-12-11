@@ -119,6 +119,12 @@ token.
 
 The `User: NUID` header is ignored. Identity lives in the token's `sub`.
 
+**A revoke without an email reaches every account under the NUID.** `DELETE
+/nuid` rotates each account's `jti`, which kills every token minted for it. A
+mint without an email picks the preferred account, and the preference can move
+before the revoke, so rotating only the account preferred at revoke time could
+leave a token live. With an email, only that account is rotated.
+
 **The non-human bookends are rejected here even so.** `:system` and `:anonymous`
 must never be reachable through a personal token. Minting is already gated to
 real persons, but this is the wire backstop. Together with the system-token

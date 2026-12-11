@@ -3370,7 +3370,11 @@ paths:
         by rotating its jti (single-token model → all-or-nothing). Cerberus's
         "regenerate token" is a revoke followed by a fresh mint. Requires the
         system Bearer token; non-system callers receive 403. An unknown NUID
-        returns 404. Emits a revoke_token audit row.
+        returns 404. Emits a revoke_token audit row per account.
+
+        Without `email`, every account under the NUID is revoked: a mint
+        picks the preferred account, and the preference can change between
+        the mint and the revoke. With `email`, only that account is revoked.
       parameters: []
       responses:
         '204':
@@ -3395,8 +3399,8 @@ paths:
                   type: string
                 email:
                   type: string
-                  description: Optional — disambiguate which account under the NUID
-                    when it holds several.
+                  description: Optional — revoke only this account under the NUID.
+                    Without it, every account is revoked.
               required:
               - nuid
       operationId: users_tokens_revoke

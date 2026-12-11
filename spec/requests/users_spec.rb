@@ -124,13 +124,17 @@ RSpec.describe 'User', type: :request, default_auth: false do
         by rotating its jti (single-token model → all-or-nothing). Cerberus's
         "regenerate token" is a revoke followed by a fresh mint. Requires the
         system Bearer token; non-system callers receive 403. An unknown NUID
-        returns 404. Emits a revoke_token audit row.
+        returns 404. Emits a revoke_token audit row per account.
+
+        Without `email`, every account under the NUID is revoked: a mint
+        picks the preferred account, and the preference can change between
+        the mint and the revoke. With `email`, only that account is revoked.
       D
       parameter name: :body, in: :body, schema: {
         type:       :object,
         properties: {
           nuid:  { type: :string },
-          email: { type: :string, description: 'Optional — disambiguate which account under the NUID when it holds several.' }
+          email: { type: :string, description: 'Optional — revoke only this account under the NUID. Without it, every account is revoked.' }
         },
         required:   %w[nuid]
       }

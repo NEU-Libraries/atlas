@@ -102,14 +102,16 @@ class BlobsController < ApplicationController
     return head(:not_found) if blob.nil?
 
     refuse_tombstoned!(blob)
-    refuse_withheld_bytes!(blob)
     file = BinaryVersionHistory.find_file(blob: blob, version_id: params[:version_id])
     return head(:not_found) if file.nil?
 
-    # Served as the revision it is: an earlier .docx downloads as a .docx even
-    # after a replace made the head a .pdf.
+    # Served and gated as the revision it is: an earlier .docx downloads as a
+    # .docx after a replace made the head a .pdf, and an earlier TIFF keeps
+    # the original tier's audience.
     name = blob.filename_at(params[:version_id])
-    stream_file(file, filename: name, type: mime_type(file.disk_path.to_s, name: name))
+    type = mime_type(file.disk_path.to_s, name: name)
+    refuse_withheld_bytes!(blob, mime_type: type)
+    stream_file(file, filename: name, type: type)
   rescue Valkyrie::StorageAdapter::FileNotFound
     head :not_found
   end

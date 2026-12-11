@@ -147,4 +147,38 @@ RSpec.describe 'Withheld file bytes', type: :request, default_auth: false do
       expect(response).to have_http_status(:forbidden)
     end
   end
+
+  # A replace sets the Blob's mime_type to the new head, but every earlier
+  # revision stays addressable, so each must be gated as the file it is.
+  context 'when a reserved TIFF was replaced by an open PDF' do
+    let(:blob) do
+      BlobCreator.call(work_id: work.noid, original_filename: 'example.tif',
+                       path: Rails.root.join('spec/fixtures/files/example.tif').to_s)
+    end
+
+    before do
+      BlobRevisionAppender.call(blob: Blob.find(blob.noid), name: 'example.pdf',
+                                source_path: Rails.root.join('spec/fixtures/files/example.pdf').to_s)
+      withhold!(derivative_permissions: { original: [reserved] }.to_json)
+    end
+
+    # Version labels are opaque, so read them off the revisions.
+    def revision_path(which)
+      label = Blob.find(blob.noid).file_identifiers.public_send(which).to_s[%r{/(v\d+)/}, 1]
+      "/files/#{blob.noid}/versions/#{label}/content"
+    end
+
+    it 'serves the PDF head to a reader outside the group' do
+      expect(status_for(reader, revision_path(:last))).to eq(200)
+    end
+
+    it 'refuses the earlier TIFF to that reader' do
+      expect(status_for(reader, revision_path(:first))).to eq(403)
+      expect(response.parsed_body['error']).to include('reserved')
+    end
+
+    it 'serves the earlier TIFF to a member of the group' do
+      expect(status_for(member, revision_path(:first))).to eq(200)
+    end
+  end
 end

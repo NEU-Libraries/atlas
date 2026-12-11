@@ -286,6 +286,10 @@ read check and the tombstone gate, and answer **403** before anything streams.
   `can?(:update, work)`, and for a Work that rule grants nothing wider than an
   edit grant. Cerberus's download gate must admit the same callers, or the two
   apps disagree on who may download a reserved file.
+- **A revision is gated as the file it is.** A Blob's `mime_type` is its head
+  revision's, so the revision route passes the served revision's own type to
+  the gate. A TIFF replaced by a PDF keeps the `original` tier's audience for
+  its earlier revision, though the PDF head is open.
 
 `:system` gets no carve-out: nothing fetches bytes as `:system`. The fixity
 checker reads bytes from disk, not through these routes. Descriptive-metadata

@@ -13,21 +13,22 @@ module WithheldBytesGate
 
     # Call after the :read check, the nil check and refuse_tombstoned!, and
     # before anything streams: once send_file starts, a refusal cannot replace
-    # the body a streaming client has already begun to consume.
-    def refuse_withheld_bytes!(blob)
+    # the body a streaming client has already begun to consume. Pass mime_type
+    # when the bytes served are not the head revision's.
+    def refuse_withheld_bytes!(blob, mime_type: nil)
       return if @current_user&.admin? || blob.metadata?
 
       work = blob.read_authority
       return unless work.is_a?(Work)
 
-      reason = withholding_reason(work, blob)
+      reason = withholding_reason(work, blob, mime_type)
       raise CanCan::AccessDenied.new("file bytes withheld: #{reason}", :read, blob) if reason
     end
 
-    def withholding_reason(work, blob)
+    def withholding_reason(work, blob, mime_type)
       return 'the Work is under embargo' if embargo_withholds?(work)
 
-      'the file is reserved to another audience' unless tier_audience?(work, blob)
+      'the file is reserved to another audience' unless tier_audience?(work, blob, mime_type)
     end
 
     # True when an active embargo on the Work withholds its bytes from this
@@ -54,10 +55,10 @@ module WithheldBytesGate
     # (an edit user, an edit group or the depositor; :update grants nothing
     # wider) admits its holder to every tier. Anyone else must be in the
     # tier's audience.
-    def tier_audience?(work, blob)
+    def tier_audience?(work, blob, mime_type)
       return true if can?(:update, work)
 
-      audience = work.derivative_gate_for(blob)
+      audience = work.derivative_gate_for(blob, mime_type: mime_type)
       audience.include?('public') || audience.intersect?(Array(@current_user&.groups))
     end
 end

@@ -70,8 +70,10 @@ module TierVisibility
     {}
   end
 
-  def derivative_gate_for(asset)
-    tier = tier_for_asset(asset)
+  # A Blob's own mime_type is its head revision's. Serving an earlier revision
+  # passes that revision's type, so it keeps the tier of what it is.
+  def derivative_gate_for(asset, mime_type: nil)
+    tier = tier_for_asset(asset, mime_type: mime_type)
     return Array(read_groups) unless tier
 
     # Clamp to the Work's CURRENT visibility so a later read_groups narrowing
@@ -91,10 +93,10 @@ module TierVisibility
     embargoed? && (asset.is_a?(Blob) || TIER_FOR_ROLE.key?(asset.use))
   end
 
-  def tier_for_asset(asset)
+  def tier_for_asset(asset, mime_type: nil)
     case asset
     when Delegate then TIER_FOR_ROLE[asset.use]
-    when Blob     then TierVisibility.media_tier(asset.mime_type)
+    when Blob     then TierVisibility.media_tier(mime_type || asset.mime_type)
     end
   end
 

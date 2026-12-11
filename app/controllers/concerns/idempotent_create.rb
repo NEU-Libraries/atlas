@@ -26,10 +26,17 @@ module IdempotentCreate
       )
     end
 
-    # The FileSet attach replay passes :update, because the idempotent
-    # operation there is a PATCH rather than a POST.
+    # The request's own authorize! names whatever target the caller sent, not
+    # the stored resource, so the replay must answer as that resource's show
+    # would: the read check, then the tombstone gate. view is :update for the
+    # replays of a PATCH.
     def render_idempotent_resource(resource, view: :create)
       return head(:gone) if resource.nil?
+
+      authorize! :read, resource
+      return render_tombstone_stub(resource, root: :work) if resource.is_a?(Work) && tombstone_withheld?(resource)
+
+      refuse_tombstoned!(resource)
       return render(:show, status: :gone) if resource.tombstoned
 
       render view

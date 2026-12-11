@@ -50,14 +50,22 @@ replay of the first.
 
 ### The replay response
 
+The replay answers as the stored resource's own show would. The request's
+`authorize!` checks whatever target the caller sent this time, which need not
+be the resource the key recorded: a Blob replay with a blank `work_id` checks
+only the Work class. So the replay checks `:read` on the stored resource first,
+and a caller who has since lost access gets 403.
+
 | Resource state | Response |
 |---|---|
 | Missing (hard-deleted) | `head :gone` |
-| Tombstoned | `:show` with 410 |
+| Unreadable by the caller | 403 |
+| Tombstoned, below the operator tiers | A Work's tombstone stub with 410; a FileSet or Blob is refused with 410, as its show is |
+| Tombstoned, operator tiers | `:show` with 410 |
 | Present | The given view, `:create` by default |
 
-The FileSet attach replay passes `:update`, because the idempotent operation
-there is a PATCH rather than a POST.
+The replays of a PATCH, the FileSet attach and the Blob update, pass `:update`
+as the view.
 
 ### Bookkeeping never fails the request
 

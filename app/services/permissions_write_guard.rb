@@ -15,6 +15,11 @@ class PermissionsWriteGuard < ApplicationService
   # membership and says nothing about individual grants.
   GROUP_KEYS = { 'read' => :read_groups, 'edit' => :edit_groups }.freeze
 
+  # The keys an ACL write may carry. Permissions#permissions= also writes
+  # depositor and proxy_uploader when they are present, and the creators rely
+  # on that, so the guard must drop them: depositor carries edit rights.
+  ACL_KEYS = %w[read edit edit_users embargo].freeze
+
   def initialize(resource:, incoming:, actor: nil)
     @resource = resource
     @incoming = incoming
@@ -32,9 +37,8 @@ class PermissionsWriteGuard < ApplicationService
     # Both callers normalize to indifferent access, which is what
     # Permissions#permissions= reads through.
     def normalized_payload
-      return @incoming.to_unsafe_h if @incoming.respond_to?(:to_unsafe_h)
-
-      @incoming.to_h.with_indifferent_access
+      payload = @incoming.respond_to?(:to_unsafe_h) ? @incoming.to_unsafe_h : @incoming.to_h.with_indifferent_access
+      payload.slice(*ACL_KEYS)
     end
 
     # Validated against the payload as submitted -- the caller's stated intent

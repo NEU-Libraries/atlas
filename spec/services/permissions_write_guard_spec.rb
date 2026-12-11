@@ -167,4 +167,27 @@ RSpec.describe PermissionsWriteGuard do
       expect(result['edit_users']).to eq([])
     end
   end
+
+  # depositor carries edit rights, and Permissions#permissions= writes any key
+  # the payload carries, so an editor could otherwise claim or reassign
+  # ownership through the ACL PATCH.
+  describe 'ownership keys' do
+    let(:collection) { CollectionCreator.call(parent_id: public_root.noid, depositor: '000000777') }
+
+    it 'drops depositor and proxy_uploader from the payload' do
+      result = described_class.call(resource: collection, actor: operator,
+                                    incoming: { 'read' => ['public'], 'depositor' => 'system',
+                                                'proxy_uploader' => '000000999' })
+
+      expect(result.keys).to contain_exactly('read')
+    end
+
+    it 'leaves the stored ownership untouched when the result is written' do
+      before = [collection.depositor, collection.proxy_uploader]
+      collection.permissions = described_class.call(resource: collection, actor: operator,
+                                                    incoming: { 'read' => ['public'], 'depositor' => 'system' })
+
+      expect([collection.depositor, collection.proxy_uploader]).to eq(before)
+    end
+  end
 end

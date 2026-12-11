@@ -509,8 +509,10 @@ Both are single NUID strings, denormalized so they read as O(1) Solr fields
 `AuditEvent`.
 
 **Both slots are write-once, and the setter enforces that by omission.** The
-metadata PATCH path passes only ACL keys through `permissions=`, so a missing
-`:depositor` key must not nil an existing stamp. Creators copying
+ACL PATCH passes only ACL keys through `permissions=`: `PermissionsWriteGuard`
+drops `depositor` and `proxy_uploader` from the payload, because a depositor
+holds edit rights. A missing `:depositor` key must therefore not nil an
+existing stamp. Creators copying
 `parent.permissions` always include both keys, so they still write through, and
 the copy-then-stamp invariant holds.
 

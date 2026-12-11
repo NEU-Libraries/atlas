@@ -16,6 +16,9 @@ class ApplicationController < ActionController::API
   # `iss`/`aud` bind a Cerberus assertion to this exchange; both are verified.
   CERBERUS_ISSUER   = 'cerberus'
   CERBERUS_AUDIENCE = 'atlas'
+  # atlas_rb signs all four on every assertion. sub is left to
+  # resolve_cerberus_assertion, which answers a missing one with 400.
+  ASSERTION_REQUIRED_CLAIMS = %w[exp iat iss aud].freeze
 
   # The only actions a read-only credential may reach, shared by the per-token
   # and repository-wide floors in #authorize! below. An allowlist on purpose: a
@@ -410,8 +413,10 @@ class ApplicationController < ActionController::API
     end
 
     # ES256 is PINNED. Never HS256 -- that opens the public-key-as-HMAC-secret
-    # algorithm-confusion attack -- and never `none`. iss/aud/exp are all
-    # enforced; the 30s leeway absorbs clock skew.
+    # algorithm-confusion attack -- and never `none`. ruby-jwt checks a claim
+    # only when it is present, so required_claims is what makes exp, iss and
+    # aud mandatory: without it an assertion with no exp never expires. The 30s
+    # leeway absorbs clock skew.
     def verify_cerberus_assertion
       keys = CerberusSigningKeys.current
       return nil if keys.empty?
@@ -424,7 +429,8 @@ class ApplicationController < ActionController::API
                             algorithms:        ['ES256'],
                             verify_iss:        true, iss: CERBERUS_ISSUER,
                             verify_aud:        true, aud: CERBERUS_AUDIENCE,
-                            verify_expiration: true, leeway: 30)
+                            verify_expiration: true, leeway: 30,
+                            required_claims:   ASSERTION_REQUIRED_CLAIMS)
       payload
     rescue JWT::DecodeError, OpenSSL::PKey::PKeyError
       nil

@@ -290,6 +290,20 @@ RSpec.describe 'Auth matrix', type: :request, default_auth: false do
       expect(response).to have_http_status(:unauthorized)
     end
 
+    # ruby-jwt checks exp only when it is present, so without the requirement
+    # an assertion that omits it would never expire.
+    it 'rejects an assertion with no exp (401)' do
+      payload = { iss: 'cerberus', aud: 'atlas', sub: privileged.nuid, iat: Time.now.to_i }
+      get '/communities', headers: bearer(JWT.encode(payload, signing_key, 'ES256', { kid: kid }))
+      expect(response).to have_http_status(:unauthorized)
+    end
+
+    it 'rejects an assertion with no aud (401)' do
+      payload = { iss: 'cerberus', sub: privileged.nuid, iat: Time.now.to_i, exp: Time.now.to_i + 30 }
+      get '/communities', headers: bearer(JWT.encode(payload, signing_key, 'ES256', { kid: kid }))
+      expect(response).to have_http_status(:unauthorized)
+    end
+
     it 'rejects a wrong audience (401)' do
       get '/communities', headers: bearer(assertion(aud: 'not-atlas'))
       expect(response).to have_http_status(:unauthorized)

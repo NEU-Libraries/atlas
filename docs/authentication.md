@@ -83,7 +83,9 @@ Verification is strict:
   public-key-as-HMAC-secret algorithm-confusion attack, and never `none`.
 - The signing key is selected by the assertion's `kid`. An unknown `kid` fails.
 - `iss` must be `cerberus`, `aud` must be `atlas`, and `exp` is enforced with 30
-  seconds of leeway for clock skew.
+  seconds of leeway for clock skew. All three, and `iat`, must be present:
+  ruby-jwt checks a claim only when it appears, so an assertion with no `exp`
+  would otherwise never expire. A missing `sub` is answered with 400 instead.
 
 Routing to this path is a deliberate two-step. `cerberus_assertion?` reads `iss`
 **without verifying**, because you cannot know which issuer or key applies until

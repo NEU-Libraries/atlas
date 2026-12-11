@@ -38,8 +38,14 @@ module WriteMatrix
     create_work:      ->(c) { c.admin? || MatrixTree::CONTAINER_EDITORS.include?(c.tier) },
     supply_handle:    ->(c) { c.operator? && (c.admin? || MatrixTree::CONTAINER_EDITORS.include?(c.tier)) },
     create_container: ->(c) { c.admin? || c.tier == :system || MatrixTree::CONTAINER_EDITORS.include?(c.tier) },
-    link_member:      ->(c) { c.admin? || (c.tier == :system && c.options[:system_scoped]) }
+    link_member:      ->(c) { c.admin? || (c.tier == :system && c.options[:system_scoped]) },
+    # Naming a depositor nobody here is or inherits is a grant of edit, so only
+    # the admin, and :system where it may create at all.
+    name_depositor:   ->(c) { c.admin? || (c.tier == :system && c.options[:container]) }
   }.freeze
+
+  # A NUID no caller holds and no fixture records as a depositor.
+  FOREIGN_DEPOSITOR = '000000988'
 
   Cell = Struct.new(:state, :tier, :policy, :options) do
     def gate_subject = options.fetch(:on)
@@ -137,6 +143,14 @@ module WriteMatrix
                                                         params: ->(w) { { parent_id: w.sub_community.noid, legacy_pid: "neu:m-#{SecureRandom.hex(4)}" } } }],
     'communities#create@legacy_pid'       => [:admin, { on: :sub_community, gate: false, refuses: %i[sub_community],
                                                         params: ->(w) { { parent_id: w.sub_community.noid, legacy_pid: "neu:m-#{SecureRandom.hex(4)}" } } }],
+    # Depositor carries edit rights, so naming someone else's NUID is refused
+    # below the admin.
+    'works#create@depositor'              => [:name_depositor, { on: :collection, gate: false,
+                                                                 params: ->(w) { { collection_id: w.collection.noid, depositor: FOREIGN_DEPOSITOR } } }],
+    'collections#create@depositor'        => [:name_depositor, { on: :sub_community, gate: false, container: true, refuses: %i[sub_community],
+                                                                 params: ->(w) { { parent_id: w.sub_community.noid, depositor: FOREIGN_DEPOSITOR } } }],
+    'communities#create@depositor'        => [:name_depositor, { on: :sub_community, gate: false, container: true, refuses: %i[sub_community],
+                                                                 params: ->(w) { { parent_id: w.sub_community.noid, depositor: FOREIGN_DEPOSITOR } } }],
     'collections#update_featured'         => [:edit, { on: :empty_collection, json: true, params: ->(_) { { featured: false } } }],
     'file_sets#create'                    => [:edit, { on: :work, json: true, params: ->(w) { { work_id: w.work.noid, classification: 'generic' } } }],
     'file_sets#update'                    => [:edit, { on:     :file_set,

@@ -7,7 +7,7 @@ RSpec.describe PersonalRootCreator do
 
   def people_communities
     Atlas.query.find_all_of_model(model: Community).to_a
-         .select { |c| c.depositor == described_class::PEOPLE_COMMUNITY_DEPOSITOR }
+         .select(&:system_container)
   end
 
   it 'mints a Collection owned by the nuid under the singleton People Community' do
@@ -49,15 +49,24 @@ RSpec.describe PersonalRootCreator do
     expect(root.parent.system_container).to be(true)
   end
 
-  it 'backfills the flag onto a People Community minted before it existed' do
-    described_class.call(nuid: '001234567')
-    people = people_communities.first
-    # Simulate the pre-flag state, then let a later mint self-heal it.
-    people.system_container = false
-    Atlas.persister.save(resource: people)
+  # The depositor is a field callers can name; only the flag identifies the
+  # People Community.
+  it 'ignores another Community whose depositor is the sentinel' do
+    decoy = CommunityCreator.call(depositor: described_class::PEOPLE_COMMUNITY_DEPOSITOR)
 
-    described_class.call(nuid: '007654321')
-    expect(people_communities.first.system_container).to be(true)
+    root = described_class.call(nuid: '001234567')
+
+    expect(root.parent.id).not_to eq(decoy.id)
+    expect(Community.find(decoy.noid).system_container).to be(false)
+  end
+
+  it 'mints under the oldest People Community when two are flagged' do
+    first = described_class.call(nuid: '001234567').parent
+    second = CommunityCreator.call(depositor: described_class::PEOPLE_COMMUNITY_DEPOSITOR)
+    second.system_container = true
+    Atlas.persister.save(resource: second)
+
+    expect(described_class.call(nuid: '007654321').parent.id).to eq(first.id)
   end
 
   it 'titles the People Community and the root for on-disk recoverability' do

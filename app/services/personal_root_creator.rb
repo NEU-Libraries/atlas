@@ -9,7 +9,8 @@
 # Unattributed on purpose: no actor_nuid, so the creators emit no structural
 # audit rows. The Person create is the audit.
 class PersonalRootCreator < ApplicationService
-  # Not a real NUID: the sentinel marking the singleton People Community.
+  # Not a real NUID: recorded as the People Community's owner, so it grants
+  # edit to no person. It does not identify the Community; system_container does.
   PEOPLE_COMMUNITY_DEPOSITOR = 'system'
 
   def initialize(nuid:)
@@ -33,22 +34,17 @@ class PersonalRootCreator < ApplicationService
 
   private
 
-    # Idempotent: a concurrent create or backfill re-run reuses the existing.
+    # Found by system_container, which no route writes. The depositor is a
+    # field callers can name, so finding by it let any Community pose as this
+    # one. Two flagged Communities can only come from a concurrent first mint;
+    # the oldest wins, so every root lands under the same one.
     def people_community
-      existing = Atlas.query.find_all_of_model(model: Community)
-                      .find { |c| c.depositor == PEOPLE_COMMUNITY_DEPOSITOR }
-      ensure_system_container(existing || create_people_community)
+      Atlas.query.find_all_of_model(model: Community).select(&:system_container).min_by(&:created_at) ||
+        create_people_community
     end
 
     def create_people_community
-      CommunityCreator.call(depositor: PEOPLE_COMMUNITY_DEPOSITOR, mods_xml: titled_mods('People'))
-    end
-
-    # Self-healing: a People Community minted before this flag existed
-    # acquires it, and re-projects to Solr, on the next Person create.
-    def ensure_system_container(community)
-      return community if community.system_container
-
+      community = CommunityCreator.call(depositor: PEOPLE_COMMUNITY_DEPOSITOR, mods_xml: titled_mods('People'))
       community.system_container = true
       Atlas.persister.save(resource: community)
     end

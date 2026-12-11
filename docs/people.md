@@ -106,16 +106,18 @@ v1's eight-folders-per-person sprawl.
 A second caller — a concurrent create, or a backfill re-run — reuses the existing
 one.
 
-It is marked by the sentinel depositor `"system"`, which **serializes into the
-on-disk preservation envelope naturally**, and flagged `system_container` so
-Cerberus can exclude it from discovery.
+It is **found by its `system_container` flag**, which no route writes, so only
+Atlas can mark a Community as the People Community. The flag also lets Cerberus
+exclude it from discovery. Its depositor is the sentinel `"system"`, which
+serializes into the on-disk preservation envelope and grants edit to no person,
+but the depositor does not identify it: a caller can name a depositor, so any
+Community could have posed as this one.
+
+Two flagged Communities can only come from a concurrent first mint. The oldest
+wins, so every root still lands under the same one.
 
 There are only a handful of Communities, so the linear `find_all_of_model` scan
 is cheap.
-
-`ensure_system_container` is **self-healing**: a People Community minted before
-the flag existed acquires it, and re-projects to Solr, on the next Person
-create. An already-flagged one is untouched.
 
 ## Why the root is publicized
 

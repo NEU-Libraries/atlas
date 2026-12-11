@@ -125,6 +125,14 @@ mint without an email picks the preferred account, and the preference can move
 before the revoke, so rotating only the account preferred at revoke time could
 leave a token live. With an email, only that account is rotated.
 
+**An account whose email moves to another NUID starts over.** SSO provisioning
+(`PUT /users/by_email/:email`) keys on email, and a token's `sub` names the
+`users` row, not the NUID. If the IdP pairs an existing email with a different
+NUID, as when an address is recycled, the old holder's tokens would act as the
+new person, with the old person's role. So `UserProvisioner` rotates the row's
+`jti`, resets its role to `:standard`, clears its preferred flag and records a
+`reassign_nuid` audit row naming both NUIDs and the old role.
+
 **The non-human bookends are rejected here even so.** `:system` and `:anonymous`
 must never be reachable through a personal token. Minting is already gated to
 real persons, but this is the wire backstop. Together with the system-token

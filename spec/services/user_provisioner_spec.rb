@@ -54,6 +54,44 @@ RSpec.describe UserProvisioner do
       described_class.call(email: 'jane@example.edu', groups: [])
       expect(existing.reload.name).to eq('New Name') # untouched when omitted
     end
+
+    # Tokens resolve to the row, not the NUID, so a row that moves to another
+    # person must not carry the old holder's tokens or role across.
+    context 'when the email now arrives with a different NUID' do
+      before { existing.update!(role: :privileged, preferred: true) }
+
+      def reassign
+        described_class.call(email: 'jane@example.edu', nuid: '007654321', groups: [], actor_nuid: '000000000')
+      end
+
+      it 'revokes the tokens and resets the role and the preference' do
+        old_jti = existing.jti
+        reassign
+
+        expect(existing.reload).to have_attributes(nuid: '007654321', role: 'standard', preferred: false)
+        expect(existing.jti).not_to eq(old_jti)
+      end
+
+      it 'records the reassignment' do
+        expect { reassign }.to change { AuditEvent.where(action: 'reassign_nuid').count }.by(1)
+        expect(AuditEvent.last.payload).to include('old_nuid' => '001234567', 'new_nuid' => '007654321',
+                                                   'old_role' => 'privileged')
+      end
+
+      it 'leaves the role alone when the row gains its first NUID' do
+        existing.update!(nuid: nil)
+        described_class.call(email: 'jane@example.edu', nuid: '007654321', groups: [])
+
+        expect(existing.reload).to have_attributes(nuid: '007654321', role: 'privileged')
+      end
+
+      it 'leaves the tokens alone when the NUID is unchanged' do
+        old_jti = existing.jti
+        described_class.call(email: 'jane@example.edu', nuid: '001234567', groups: [])
+
+        expect(existing.reload.jti).to eq(old_jti)
+      end
+    end
   end
 
   # The core of the account-switching feature: two logins (staff + student)

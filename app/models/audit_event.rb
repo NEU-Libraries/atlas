@@ -10,7 +10,7 @@ class AuditEvent < ApplicationRecord
                       add_file replace_file remove_file
                       add_affiliation remove_affiliation
                       release_embargo
-                      mint_token revoke_token
+                      mint_token revoke_token reassign_nuid
                       publish unpublish
                       impersonation_started impersonation_ended
                       open_maintenance_window close_maintenance_window].freeze

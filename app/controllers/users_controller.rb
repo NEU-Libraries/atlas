@@ -41,7 +41,8 @@ class UsersController < ApplicationController
       nuid:        params[:nuid],
       groups:      Array(params[:groups]),
       name:        params[:name],
-      affiliation: params[:affiliation]
+      affiliation: params[:affiliation],
+      actor_nuid:  @current_user&.nuid
     )
     render :update
   end

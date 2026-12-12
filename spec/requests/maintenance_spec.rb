@@ -87,8 +87,10 @@ RSpec.describe 'Maintenance', type: :request do
         response cache, then seeds the fixture users and a Person, with a
         personal root, for the staff (000000002) and admin (000000004)
         fixtures. Refuses to run in
-        production, and during a maintenance window. `rake reset:clean` runs
-        the same wipe without this route.
+        production, and during a maintenance window. In staging it needs
+        `Authorization: Bearer <system_token>`, checked without a `User`
+        header; development and test need no credential. Every refusal is a
+        404. `rake reset:clean` runs the same wipe without this route.
 
         **Internal endpoint — do not call from clients.** Used by test
         harnesses and developer-environment seeders.

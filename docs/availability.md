@@ -179,14 +179,29 @@ and Solr but skips the storage rewinds the minter and leaves every object in
 place, so the reseed's reminted NOIDs stack onto other resources' objects. One
 service is what keeps every door doing every step.
 
-### It runs unauthenticated, on purpose
+### It skips the normal auth path, and staging checks the system token
 
-`skip_before_action :require_auth` plus `skip_authorization_check`. **The
-`RESETTABLE_ENVS` guard inside the action is the only gate.**
+`skip_before_action :require_auth` plus `skip_authorization_check`. Two gates
+run inside the action instead:
 
-Wiring auth onto it would break a bootstrap chicken-and-egg: the action wipes and
-re-seeds the fixture users, so **the very first call against a fresh test
-container has nobody to authenticate as.**
+1. **`RESETTABLE_ENVS`.** Production never resets.
+2. **The system token, in staging only.** The caller sends
+   `Authorization: Bearer <system_token>`. Staging holds shared data and the
+   handles it minted, so a reset there must come from the operator.
+   Development and test stay open.
+
+The normal auth path would break a bootstrap chicken-and-egg: the action wipes
+and re-seeds the fixture users, so **the very first call against a fresh
+container has nobody to authenticate as.** So the staging check compares the
+token with the credential directly. It needs no `User: NUID` header and no
+`users` row. An unset `system_token` leaves staging closed.
+
+**Every refusal is a 404,** whether the environment is closed, the token is
+missing or the token is wrong. A caller without the credential learns nothing
+about the route.
+
+`rake reset:clean` has no token check. It runs in-process, so
+whoever can run it already has the container.
 
 `skip_authorization_check` is what stops the `check_authorization` hook from
 tripping on an action that never calls `authorize!`.

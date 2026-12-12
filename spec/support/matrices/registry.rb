@@ -53,6 +53,6 @@ module ACLMatrices
     'oai#index'         => 'the OAI-PMH protocol endpoint, outside ApplicationController',
     'docs#show'         => 'the API documentation, outside ApplicationController',
     'health#show'       => 'service health for the load balancer',
-    'maintenance#reset' => 'the development data reset; RepositoryReset holds the environment guard'
+    'maintenance#reset' => 'the development data reset; RepositoryReset holds the environment guard, and staging needs the system token'
   }.freeze
 end

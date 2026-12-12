@@ -231,8 +231,8 @@ proven authentic.
 ### The repository-wide floor
 
 `repository_read_only?` raises `Exceptions::ReadOnlyMode` during a maintenance
-window. Nothing is exempted, `GET /reset` included, whose `RESETTABLE_ENVS` guard
-is a separate concern. See [`availability.md`](availability.md).
+window. Nothing is exempted, `GET /reset` included, whose environment and
+staging token checks are a separate concern. See [`availability.md`](availability.md).
 
 `read_only_exempt?` returns `false` here and is overridden only by
 `PUT /maintenance`, which is what keeps the window closable, and by

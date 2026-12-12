@@ -1,11 +1,11 @@
 # frozen_string_literal: true
 
 class MaintenanceController < ApplicationController
-  # Reset runs unauthenticated on purpose -- RESETTABLE_ENVS is the only gate.
-  # Auth here would break a bootstrap chicken-and-egg: the action re-seeds the
-  # fixture users, so the first call against a fresh container has nobody to
-  # authenticate as. skip_authorization_check stops check_authorization
-  # tripping on an action that never calls authorize!.
+  # Reset skips require_auth on purpose: it re-seeds the fixture users, so the
+  # first call against a fresh container has nobody to authenticate as. Staging
+  # checks the system token itself, with no users lookup, in
+  # #reset_credential_accepted?. skip_authorization_check stops
+  # check_authorization tripping on an action that never calls authorize!.
   skip_before_action :require_auth, only: :reset
   skip_authorization_check only: :reset
 
@@ -41,16 +41,27 @@ class MaintenanceController < ApplicationController
   end
 
   # RepositoryReset holds the env guard and the maintenance check itself, so
-  # `rake reset:clean` reaches the same wipe without this route. Where the
-  # guard is closed the route answers as absent, not with the guard's error,
-  # because anyone may call it unauthenticated.
+  # `rake reset:clean` reaches the same wipe without this route. Where either
+  # gate is closed the route answers as absent, not with an error, so a caller
+  # without the credential learns nothing about it.
   def reset
-    return head(:not_found) unless RepositoryReset.resettable?
+    return head(:not_found) unless RepositoryReset.resettable? && reset_credential_accepted?
 
     RepositoryReset.call
   end
 
   private
+
+    # Staging holds shared data and real handles, so only the system token may
+    # wipe it. Development and test stay open for the bootstrap. An unset
+    # credential leaves staging closed. See docs/availability.md.
+    def reset_credential_accepted?
+      return true unless Rails.env.staging?
+
+      configured = Rails.application.credentials.system_token
+      presented  = request.headers['Authorization'].to_s.delete_prefix('Bearer ')
+      configured.present? && ActiveSupport::SecurityUtils.secure_compare(presented, configured)
+    end
 
     # One of the two exemptions from the maintenance floor, with the token
     # revoke. Without it an open window would refuse the very request that

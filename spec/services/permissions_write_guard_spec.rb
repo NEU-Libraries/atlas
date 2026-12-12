@@ -77,15 +77,89 @@ RSpec.describe PermissionsWriteGuard do
                                   incoming: { 'read' => ['public'] })['read']).to eq(['public'])
     end
 
-    # Only the read axis is contained: an edit grant is not a discovery leak,
-    # and the rule the reports specify is about visibility.
-    it 'does not constrain edit groups against the parent' do
-      collection = CollectionCreator.call(parent_id: restricted_root(read: [archives]).noid)
+    it 'admits a read group the parent grants only as an edit group' do
+      root = restricted_root(read: [marcom])
+      root.edit_groups = [archives]
+      collection = CollectionCreator.call(parent_id: Atlas.persister.save(resource: root).noid)
 
-      result = described_class.call(resource: collection, actor: operator,
-                                    incoming: { 'read' => [], 'edit' => [marcom] })
+      result = described_class.call(resource: collection, actor: operator, incoming: { 'read' => [archives] })
 
-      expect(result['edit']).to eq([marcom])
+      expect(result['read']).to eq([archives])
+    end
+  end
+
+  # An edit grant reads too, so an edit grant wider than the parent is the
+  # same leak as a read grant wider than the parent.
+  describe 'containment of edit grants' do
+    let(:collection) { CollectionCreator.call(parent_id: restricted_root(read: [archives]).noid) }
+
+    def add_person(nuid, groups)
+      User.create!(email: "#{nuid}@example.invalid", password: SecureRandom.hex(16), nuid: nuid, groups: groups)
+    end
+
+    def guard(incoming)
+      described_class.call(resource: collection, actor: operator, incoming: incoming)
+    end
+
+    it 'refuses an added edit group the parent does not grant' do
+      expect { guard('edit' => [marcom]) }
+        .to raise_error(Exceptions::PermissionsError) { |e| expect(e.code).to eq(:visibility_exceeds_parent) }
+    end
+
+    it 'admits an edit group the parent grants' do
+      expect(guard('edit' => [archives])['edit']).to eq([archives])
+    end
+
+    it 'admits the staff edit group, which every resource carries' do
+      expect(guard('edit' => [Permissions::STAFF_EDIT_GROUP])['edit']).to eq([Permissions::STAFF_EDIT_GROUP])
+    end
+
+    it 'admits any edit group under a public parent' do
+      public_child = CollectionCreator.call(parent_id: public_root.noid)
+
+      expect(described_class.call(resource: public_child, actor: operator,
+                                  incoming: { 'edit' => [marcom] })['edit']).to eq([marcom])
+    end
+
+    # Cerberus's narrowing cascade clamps read alone, and its form resends the
+    # stored edit grants, so a check on the full list would trap the resource.
+    it 'does not re-check an edit group the resource already holds' do
+      collection.edit_groups = [marcom]
+      Atlas.persister.save(resource: collection)
+
+      expect(guard('edit' => [marcom])['edit']).to eq([marcom])
+    end
+
+    it 'admits a person whose provisioned groups meet the parent' do
+      add_person('000000901', [archives])
+
+      expect(guard('edit_users' => ['000000901'])['edit_users']).to eq(['000000901'])
+    end
+
+    it 'refuses a person whose provisioned groups miss the parent' do
+      add_person('000000902', [marcom])
+
+      expect { guard('edit_users' => ['000000902']) }.to raise_error(Exceptions::PermissionsError)
+    end
+
+    it 'refuses a NUID with no account, which has no groups to judge' do
+      expect { guard('edit_users' => ['000000903']) }.to raise_error(Exceptions::PermissionsError)
+    end
+
+    it 'admits a person who already edits the parent' do
+      parent = collection.parent
+      parent.edit_users = ['000000904']
+      Atlas.persister.save(resource: parent)
+
+      expect(guard('edit_users' => ['000000904'])['edit_users']).to eq(['000000904'])
+    end
+
+    it 'admits the parent’s depositor' do
+      child = CollectionCreator.call(parent_id: CollectionCreator.call(parent_id: collection.parent.noid,
+                                                                       depositor: '000000905').noid)
+
+      expect(described_class.call(resource: child, actor: operator,
+                                  incoming: { 'edit_users' => ['000000905'] })['edit_users']).to eq(['000000905'])
     end
   end
 
@@ -152,6 +226,21 @@ RSpec.describe PermissionsWriteGuard do
                                                 'edit' => [archives, marcom, 'northeastern:drs:new'] })
 
       expect(result['edit']).to include('northeastern:drs:new')
+    end
+
+    # A group outside the parent's bound is already a leak; keeping it would
+    # only keep the leak open.
+    it 'lets any editor remove a group the parent no longer grants' do
+      root = restricted_root(read: [archives])
+      child = CollectionCreator.call(parent_id: root.noid)
+      child.permissions = { read: [archives, marcom], edit: [archives, marcom] }
+      child = Atlas.persister.save(resource: child)
+
+      result = described_class.call(resource: child, actor: build_user(role: :standard, groups: [archives]),
+                                    incoming: { 'read' => [archives], 'edit' => [archives] })
+
+      expect(result['read']).to eq([archives])
+      expect(result['edit']).not_to include(marcom)
     end
 
     # edit_users carries individual NUIDs, not groups; the rule is about group

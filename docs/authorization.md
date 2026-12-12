@@ -592,13 +592,38 @@ This matters because **gated discovery filters on the resource's own read groups
 with no ancestry term**. A public Work inside a restricted Collection is
 discoverable and downloadable by anyone while its parent 403s.
 
+**The container's audience is its read groups plus its edit groups**
+(`ContainmentBound`), because an edit grant reads too: `resource_readable?`
+accepts any edit grant. A public container sets no bound. The same bound applies
+to all three grants a child can carry:
+
+- **`read`.** Every group must fall inside the bound.
+- **`edit`.** Every group the PATCH adds must fall inside the bound.
+  `STAFF_EDIT_GROUP` is exempt, because the setter puts it on every resource.
+- **`edit_users`.** Every NUID the PATCH adds must already edit the container,
+  as an edit user or its depositor, or hold an account whose groups meet the
+  bound. The groups are the ones Cerberus last provisioned, so the check is a
+  snapshot at grant time: a grant outlives a later change of membership, and
+  nothing checks it again. A NUID with no account has no groups to judge, so it
+  is refused; the person logs in once, then the grant succeeds.
+
+Without the edit half, an editor who was refused a group as `read` could add the
+same group as `edit` and give it the same read access.
+
 A violation is refused with a 422 rather than silently clamped, because the caller
 asked for an audience it may not have. A root Community has no parent and is
 exempt.
 
-The check runs against the payload **as submitted** — the caller's stated intent —
-rather than the post-merge-back value, so a pre-existing violation preserved by
-rule 2 cannot fail an otherwise legitimate write.
+`read` is checked against the payload **as submitted** — the caller's stated
+intent — rather than the post-merge-back value, so a pre-existing violation
+preserved by rule 2 cannot fail an otherwise legitimate write. **Edit grants are
+checked only where the payload adds them.** Cerberus's narrowing cascade clamps
+`read` alone, so a narrowed container leaves stale edit grants below it, and its
+permissions form resends the whole envelope. A check on the full list would make
+every later save of that form a 422.
+
+A restore and a move clamp to the same bound instead of refusing; see
+[`resource-graph.md`](resource-graph.md#a-restore-comes-back-no-wider-than-its-parent).
 
 ### Rule 2 — grant removal
 
@@ -617,6 +642,10 @@ writes no spurious row.
 `public` is always removable. It is a visibility token rather than a Grouper
 group, so nobody is a member of it and rule 2 would make it permanently
 unremovable — which would stop a depositor making their own resource private.
+
+A group outside the container's bound is removable by any caller who may edit
+the resource. It already breaks rule 1, so protecting it would only keep the
+leak open. This is what lets a stale edit grant left by a narrowing be cleared.
 
 `edit_users` is absent from `GROUP_KEYS`: rule 2 is about group membership and
 says nothing about individual grants.

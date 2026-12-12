@@ -128,6 +128,66 @@ RSpec.describe 'Permissions write rules', type: :request, default_auth: false do
     end
   end
 
+  # An edit grant reads too, so it is bounded by the container like a read
+  # grant. See docs/authorization.md.
+  describe 'edit grants and containment' do
+    let(:work) do
+      _community, collection = restricted_tree(read: [archives])
+      WorkCreator.call(parent_id: collection.noid)
+    end
+
+    it 'refuses an edit group the container does not grant (422)' do
+      patch_permissions(work.noid, curator.nuid, { read: [archives], edit: [archives, marcom] })
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body).to include('error' => 'visibility_exceeds_parent')
+      expect(Work.find(work.noid).edit_groups).not_to include(marcom)
+    end
+
+    it 'refuses a named editor outside the container (422)' do
+      User.create!(email: 'marcom-acl@example.invalid', password: SecureRandom.hex(16),
+                   nuid: '000000988', role: :standard, groups: [marcom])
+
+      patch_permissions(work.noid, curator.nuid, { edit_users: ['000000988'] })
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(Work.find(work.noid).edit_users).to be_empty
+    end
+
+    it 'admits a named editor inside the container' do
+      User.create!(email: 'archivist-acl@example.invalid', password: SecureRandom.hex(16),
+                   nuid: '000000989', role: :standard, groups: [archives])
+
+      patch_permissions(work.noid, curator.nuid, { edit_users: ['000000989'] })
+
+      expect(response).to have_http_status(:ok)
+      expect(Work.find(work.noid).edit_users).to eq(['000000989'])
+    end
+
+    # A narrowing cascade clamps read alone, so a stale edit group is left
+    # behind; the form that resends it must still save.
+    it 'saves a form that resends an edit group the Work already holds' do
+      stale = Work.find(work.noid)
+      stale.edit_groups = [Permissions::STAFF_EDIT_GROUP, archives, marcom]
+      Atlas.persister.save(resource: stale)
+
+      patch_permissions(work.noid, curator.nuid, { read: [archives], edit: [archives, marcom] })
+
+      expect(response).to have_http_status(:ok)
+    end
+
+    it 'lets an editor outside a stale group remove it' do
+      stale = Work.find(work.noid)
+      stale.edit_groups = [Permissions::STAFF_EDIT_GROUP, archives, marcom]
+      Atlas.persister.save(resource: stale)
+
+      patch_permissions(work.noid, curator.nuid, { read: [archives], edit: [archives] })
+
+      expect(response).to have_http_status(:ok)
+      expect(Work.find(work.noid).edit_groups).not_to include(marcom)
+    end
+  end
+
   describe 'grant removal' do
     # Public tree so the read assertions aren't entangled with containment.
     let(:collection) do

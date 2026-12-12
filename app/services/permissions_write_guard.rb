@@ -41,17 +41,31 @@ class PermissionsWriteGuard < ApplicationService
       payload.slice(*ACL_KEYS)
     end
 
-    # Validated against the payload as submitted -- the caller's stated intent
-    # -- rather than the post-merge-back value, so a pre-existing violation
-    # preserved by the removal rule can't fail an otherwise legitimate write.
+    # Read is validated as submitted -- the caller's stated intent -- so a
+    # pre-existing violation preserved by the removal rule can't fail an
+    # otherwise legitimate write. Edit grants are validated only where the
+    # payload adds them: a narrowing cascade clamps read alone, and a form that
+    # resends the stored edit grants must still save.
     def validate_containment!(payload)
-      parent = @resource.parent
-      return if parent.nil?
-      return if TierVisibility.audience_subset?(Array(payload['read']), Array(parent.read_groups))
+      return if bound.nil?
+      return if bound.admits_groups?(Array(payload['read'])) &&
+                bound.admits_groups?(added(payload, 'edit', :edit_groups)) &&
+                bound.outside_people(added(payload, 'edit_users', :edit_users)).empty?
 
       raise Exceptions::PermissionsError.new(
         :visibility_exceeds_parent, 'a resource cannot be more visible than its parent'
       )
+    end
+
+    def added(payload, key, reader)
+      Array(payload[key]) - Array(@resource.public_send(reader))
+    end
+
+    def bound
+      return @bound if defined?(@bound)
+
+      parent = @resource.parent
+      @bound = parent && ContainmentBound.new(parent)
     end
 
     def preserve_locked_groups(payload)
@@ -69,8 +83,12 @@ class PermissionsWriteGuard < ApplicationService
       payload
     end
 
+    # A group outside the parent's bound already breaks containment, so
+    # protecting it would only keep the leak open.
     def removable?(group)
-      ALWAYS_REMOVABLE.include?(group) || Array(@actor&.groups).include?(group)
+      ALWAYS_REMOVABLE.include?(group) ||
+        Array(@actor&.groups).include?(group) ||
+        (bound.present? && !bound.admits_group?(group))
     end
 
     # A nil actor is NOT exempt: it has no group membership to appeal to, so it

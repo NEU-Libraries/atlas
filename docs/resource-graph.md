@@ -444,8 +444,11 @@ a tombstoned Work.
 
 #### A restore comes back no wider than its parent
 
-A restore narrows the resource's read groups to their intersection with its
-parent's, then clears the tombstone. A narrowing cascade from Cerberus cannot
+A restore narrows the resource's grants to its parent's bound, then clears the
+tombstone. The bound is the parent's read groups plus its edit groups, as in
+[the containment rule](authorization.md#rule-1--containment). Read groups narrow
+to their intersection with the bound, and a public resource narrows to the
+parent's read groups. Edit groups and edit users outside the bound are dropped. A narrowing cascade from Cerberus cannot
 read a tombstoned resource, so it skips one. Without the clamp, a Work
 tombstoned while its Collection was public would come back public inside a
 Collection narrowed since.
@@ -453,14 +456,14 @@ Collection narrowed since.
 - **The parent is enough to check.** A live parent already fits inside its own
   parent, because `PermissionsWriteGuard` refuses any write that would make it
   wider, and a restore needs a live parent.
-- **The restore's audit event records a narrowing,** as `read_before` and
-  `read_after`. An empty `read_after` means no group in common was left, so
+- **The restore's audit event records a narrowing,** as `<key>_before` and
+  `<key>_after` for each of `read`, `edit` and `edit_users` that narrowed. An empty `read_after` means no group in common was left, so
   only the Work's editors and the operator tiers can read it, which is what the
   cascade gives in the same case.
 - **Only a resource with its own ACL is clamped.** A FileSet reads through its
   Work, so its restore changes no ACL. A Work's derivative tiers need no write,
   because each one is clamped to the Work's read groups when it resolves.
-- **Edit groups are untouched,** as in the containment check.
+- **A move clamps the same way.** See [re-parenting](#re-parenting-is-two-sided).
 
 ### A FileSet can be tombstoned, and nothing else below a Work can
 
@@ -662,6 +665,13 @@ does not imply it for anyone else** — see [`authorization.md`](authorization.m
 
 The structural validation — type, cycle, tombstone — lives in `Reparenter` and
 surfaces as a 422.
+
+**A move clamps the moved node to its new parent,** as a restore does, rather
+than refusing it: a curator moving a Work into a narrower Collection means the
+Work to follow the Collection. The `reparent` audit event carries the same
+`<key>_before` and `<key>_after` fields. **Only the node is clamped.** A moved
+Collection's descendants can stay wider than it until Cerberus runs its
+narrowing cascade on the node, as it does after any other narrowing.
 
 **A given-but-unresolvable parent is a 422, not a 404**, because the parent is
 request input rather than the addressed resource.

@@ -123,4 +123,47 @@ RSpec.describe Reparenter do
         .not_to change(AuditEvent, :count)
     end
   end
+
+  # A move clamps the node to its new parent, as a restore does. See
+  # docs/resource-graph.md.
+  describe 'containment' do
+    let(:archives) { 'northeastern:drs:library:archives' }
+
+    def grant(resource, read:, edit: [], edit_users: [])
+      resource.permissions = { read: read, edit: edit, edit_users: edit_users }
+      Atlas.persister.save(resource: resource)
+    end
+
+    it 'narrows a public Work moved into a restricted Collection' do
+      grant(collection_b, read: [archives])
+      work = grant(deep_work, read: ['public'], edit: ['group-x'], edit_users: ['000000977'])
+
+      described_class.call(node: work, destination: Collection.find(collection_b.id))
+
+      moved = Work.find(work.id)
+      expect(moved.read_groups).to eq([archives])
+      expect(moved.edit_groups).to eq([Permissions::STAFF_EDIT_GROUP])
+      expect(moved.edit_users).to be_empty
+      expect(on_disk_permissions(moved)['read']).to eq([archives])
+    end
+
+    it 'leaves a node that already fits untouched' do
+      grant(collection_b, read: ['public'])
+      work = grant(deep_work, read: ['public'], edit: ['group-x'])
+
+      described_class.call(node: work, destination: Collection.find(collection_b.id))
+
+      expect(Work.find(work.id).edit_groups).to include('group-x')
+    end
+
+    it 'records what narrowed in the audit event' do
+      grant(collection_b, read: [archives])
+      work = grant(deep_work, read: ['public'])
+
+      described_class.call(node: work, destination: Collection.find(collection_b.id), actor_nuid: '000000004')
+
+      payload = AuditEvent.order(:created_at).last.payload
+      expect(payload).to include('read_before' => ['public'], 'read_after' => [archives])
+    end
+  end
 end

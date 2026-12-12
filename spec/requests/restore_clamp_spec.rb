@@ -96,6 +96,31 @@ RSpec.describe 'Restore clamps to the parent', type: :request do
     expect(Array(restore!(file_set).read_groups)).to match_array(before)
   end
 
+  it 'drops edit grants the narrowed parent no longer bounds' do
+    work = public_work
+    work.edit_groups = [Permissions::STAFF_EDIT_GROUP, 'group-x']
+    work.edit_users  = ['000000977']
+    work = tombstoned(Atlas.persister.save(resource: work))
+    narrow!(collection, [northeastern])
+
+    restored = restore!(work)
+    expect(restored.edit_groups).to eq([Permissions::STAFF_EDIT_GROUP])
+    expect(restored.edit_users).to be_empty
+    expect(restore_payload(work)).to include('edit_before' => [Permissions::STAFF_EDIT_GROUP, 'group-x'],
+                                             'edit_users_before' => ['000000977'], 'edit_users_after' => [])
+  end
+
+  it 'keeps a read group the parent grants as an edit group' do
+    work = public_work
+    work.read_groups = ['group-x']
+    work = tombstoned(Atlas.persister.save(resource: work))
+    parent = Resource.find(collection.noid)
+    parent.permissions = { read: [northeastern], edit: ['group-x'] }
+    Atlas.persister.save(resource: parent)
+
+    expect(restore!(work).read_groups).to eq(['group-x'])
+  end
+
   it 'writes the clamped read groups to the preservation envelope' do
     work = tombstoned(public_work)
     narrow!(collection, [northeastern])

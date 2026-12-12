@@ -6,7 +6,9 @@
 # over the moved subtree's descendant collections. Works are never part of a
 # cascade (they carry no ancestor_ids_ssim and have no descendants).
 #
-# Permissions are untouched — a move changes placement, not the ACL.
+# The node's grants are clamped to the new parent, as a restore clamps them:
+# the node may be no more visible than its container. Its descendants are not
+# touched; see docs/resource-graph.md.
 #
 # Eventual consistency: the moved node and its descendants are re-projected
 # in-request here, so by the time this returns the caches are fresh. (Were a
@@ -40,10 +42,11 @@ class Reparenter < ApplicationService
 
     # assign_parent! does a composite save, refreshing the node's own Solr
     # doc; SubtreeReindexer then re-projects the descendants (Solr-only).
+    narrowed = @node.clamp_grants_to(@destination)
     assign_parent!
     SubtreeReindexer.call(resources: subtree)
     evict_descendant_response_cache!
-    emit_audit_event!(old_parent_noid, subtree.size)
+    emit_audit_event!(old_parent_noid, subtree.size, narrowed)
 
     @node
   end
@@ -109,7 +112,7 @@ class Reparenter < ApplicationService
       @node.write_preservation_envelope!
     end
 
-    def emit_audit_event!(old_parent_noid, subtree_size)
+    def emit_audit_event!(old_parent_noid, subtree_size, narrowed)
       return if @actor_nuid.blank?
 
       AuditEventWriter.record(
@@ -120,6 +123,7 @@ class Reparenter < ApplicationService
         change_type:       'structural',
         event_source:      'controller',
         payload:           { from: old_parent_noid, to: @destination&.noid, descendants_reindexed: subtree_size }
+                           .merge(ContainmentBound.audit_payload(narrowed, @node))
       )
     end
 

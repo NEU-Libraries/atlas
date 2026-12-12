@@ -8503,12 +8503,15 @@ paths:
         Adjusts the resource's ACL. PATCH, and the verb is honoured per key: a
         key the payload omits keeps its stored value, and a key sent explicitly
         empty is cleared. So changing one slot needs no read-the-whole-envelope
-        round trip. Accepts `embargo`, `depositor`, `proxy_uploader`,
-        `edit_users`, `read` and `edit`; anything else is ignored.
+        round trip. Accepts `embargo`, `edit_users`, `read` and `edit`;
+        anything else is ignored.
 
         Two rules bound the write. A resource may be no more visible than its
-        container, so a read audience wider than the parent's is refused with
-        `422 visibility_exceeds_parent` (widen the parent instead). And a group
+        container, whose audience is its read groups plus its edit groups. A
+        read group, or an added edit group or edit user, outside that audience
+        is refused with `422 visibility_exceeds_parent` (widen the parent
+        instead), because an edit grant reads too. An added edit user must
+        already edit the parent or have an account in one of its groups. And a group
         grant may only be removed by a member of that group — admin and the
         devolved-admin tier excepted; a grant the caller cannot remove is
         preserved rather than rejected, so the stored ACL may retain groups the
@@ -9132,8 +9135,10 @@ paths:
       description: |
         Moves a resource under a different parent. A Work carries no ancestry
         field and has no descendants, so only its own membership changes; a
-        container's moved subtree is re-projected synchronously. Permissions
-        are untouched. Nothing moves to or from the top of the tree: a missing
+        container's moved subtree is re-projected synchronously. The moved
+        resource's read groups, edit groups and edit users are narrowed to fit
+        the new parent, as a restore narrows them; its descendants are not.
+        Nothing moves to or from the top of the tree: a missing
         `parent_id` is a `422 parent_required`, and moving a Community that has
         no parent is a `422 top_level_community`.
 

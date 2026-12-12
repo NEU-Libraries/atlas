@@ -158,18 +158,13 @@ module Permissions
     self
   end
 
-  # Answers the read groups held before, or nil when nothing changed. See
-  # docs/resource-graph.md for why a restore needs it.
-  def clamp_read_groups_to_parent
-    container = parent
+  # Answers the grants held before, by key, for each key that narrowed, or nil
+  # when nothing changed. See docs/resource-graph.md for why a restore and a
+  # move need it.
+  def clamp_grants_to(container)
     return if container.nil? || !read_authority.equal?(self)
 
-    before  = Array(read_groups)
-    clamped = TierVisibility.audience_intersect(before, Array(container.read_groups))
-    return if clamped.sort == before.sort
-
-    self.read_groups = clamped
-    before
+    ContainmentBound.new(container).clamp!(self).presence
   end
 
   def privatize
